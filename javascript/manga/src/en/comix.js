@@ -9,7 +9,7 @@ const mangayomiSources = [
     "typeSource": "single",
     "itemType": 0,
     "isNsfw": false,
-    "version": "0.3.2",
+    "version": "0.3.3",
     "pkgPath": "manga/src/en/comix.js"
   }
 ];
@@ -103,100 +103,84 @@ function comixB64Decode(str) {
 
 let COMIX_ENV = "";
 
-function comixPrepareEnv() {
-    const g = typeof globalThis !== "undefined" ? globalThis : this;
+// The bundle mixes browser globals into its tokens, so it must not see the
+// host app's own (differing) navigator/window/document shims.  It runs in a
+// sandbox: its free variables are shadowed by the private values below, which
+// reproduce the environment its tokens were verified against.
+function comixSandbox() {
+    const host = typeof globalThis !== "undefined" ? globalThis : this;
     try {
-        const names = ["navigator", "window", "document", "location", "setTimeout", "setInterval",
-            "TextEncoder", "TextDecoder", "atob", "btoa", "crypto", "performance", "fetch", "process"];
-        let e = "";
-        for (let i = 0; i < names.length; i++) e += typeof g[names[i]] === "undefined" ? "" : names[i] + ",";
-        COMIX_ENV = e + " ac=" + (g.navigator && g.navigator.appCodeName) + " ua=" +
-            (g.navigator && g.navigator.userAgent ? String(g.navigator.userAgent).slice(0, 40) : "-");
+        COMIX_ENV = "host:" + (host.navigator ? "nav," : "") + (host.document ? "doc," : "") +
+            (host.window ? "win," : "") + (host.location ? "loc," : "") +
+            (host.setTimeout ? "timers," : "") + (host.crypto ? "crypto," : "");
     } catch (e) { }
-    // navigator.appCodeName is mixed into the VM's decryption key.
-    try {
-        if (typeof g.navigator === "undefined") {
-            g.navigator = { appCodeName: "Mozilla", userAgent: "Mozilla/5.0" };
-        } else if (!g.navigator.appCodeName) {
-            try { g.navigator.appCodeName = "Mozilla"; } catch (e) { }
-            if (!g.navigator.appCodeName) {
-                Object.defineProperty(g, "navigator", {
-                    value: { appCodeName: "Mozilla", userAgent: "Mozilla/5.0" },
-                    configurable: true, writable: true
-                });
-            }
+
+    const noop = function () { };
+    const el = function () {
+        return {
+            style: {}, children: [], childNodes: [], classList: { add: noop, remove: noop, contains: noop },
+            setAttribute: noop, getAttribute: function () { return null; }, removeAttribute: noop,
+            appendChild: noop, append: noop, prepend: noop, insertBefore: noop, removeChild: noop, remove: noop,
+            addEventListener: noop, removeEventListener: noop, contains: function () { return false; },
+            querySelector: function () { return null; }, querySelectorAll: function () { return []; },
+            getBoundingClientRect: function () { return { x: 0, y: 0, width: 0, height: 0, top: 0, left: 0 }; },
+            getContext: function () { return null; }
+        };
+    };
+    const g = {};
+    g.globalThis = g;
+    g.self = g;
+    g.window = g;
+    g.navigator = { appCodeName: "Mozilla", userAgent: "Mozilla/5.0" };
+    g.location = {
+        href: "https://comix.to/", origin: "https://comix.to", host: "comix.to",
+        hostname: "comix.to", pathname: "/", protocol: "https:", search: "", hash: ""
+    };
+    const doc = el();
+    doc.cookie = "";
+    doc.referrer = "";
+    doc.title = "";
+    doc.hidden = false;
+    doc.visibilityState = "visible";
+    doc.documentElement = el();
+    doc.body = el();
+    doc.head = el();
+    doc.createElement = el;
+    g.document = doc;
+    g.setTimeout = function () { return 0; };
+    g.setInterval = function () { return 0; };
+    g.clearTimeout = noop;
+    g.clearInterval = noop;
+    g.TextEncoder = function () { this.encoding = "utf-8"; };
+    g.TextEncoder.prototype.encode = function (str) { return comixUtf8Encode(String(str === undefined ? "" : str)); };
+    g.TextDecoder = function () { this.encoding = "utf-8"; };
+    g.TextDecoder.prototype.decode = function (buf) {
+        if (!buf) return "";
+        return comixUtf8Decode(buf instanceof Uint8Array ? buf : new Uint8Array(buf.buffer ? buf.buffer : buf));
+    };
+    g.atob = function (str) {
+        const b = comixB64Decode(String(str));
+        let o = "";
+        for (let i = 0; i < b.length; i++) o += String.fromCharCode(b[i]);
+        return o;
+    };
+    g.btoa = function (str) {
+        const A = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        str = String(str);
+        let o = "";
+        for (let i = 0; i < str.length; i += 3) {
+            const x = str.charCodeAt(i), y = str.charCodeAt(i + 1), z = str.charCodeAt(i + 2);
+            o += A[x >> 2] + A[((x & 3) << 4) | ((y || 0) >> 4)] +
+                (isNaN(y) ? "=" : A[((y & 15) << 2) | ((z || 0) >> 6)]) + (isNaN(z) ? "=" : A[z & 63]);
         }
-    } catch (e) { }
-    // The bundle schedules background checks; engines without timers get
-    // no-ops (the signing path does not depend on them).
-    const timerNames = ["setTimeout", "setInterval", "clearTimeout", "clearInterval"];
-    for (let i = 0; i < timerNames.length; i++) {
-        if (typeof g[timerNames[i]] === "undefined") g[timerNames[i]] = function () { return 0; };
-    }
-    if (typeof g.TextEncoder === "undefined") {
-        g.TextEncoder = function () { this.encoding = "utf-8"; };
-        g.TextEncoder.prototype.encode = function (str) { return comixUtf8Encode(String(str === undefined ? "" : str)); };
-    }
-    if (typeof g.TextDecoder === "undefined") {
-        g.TextDecoder = function () { this.encoding = "utf-8"; };
-        g.TextDecoder.prototype.decode = function (buf) {
-            if (!buf) return "";
-            return comixUtf8Decode(buf instanceof Uint8Array ? buf : new Uint8Array(buf.buffer ? buf.buffer : buf));
-        };
-    }
-    if (typeof g.atob === "undefined") {
-        g.atob = function (str) {
-            const b = comixB64Decode(String(str));
-            let o = "";
-            for (let i = 0; i < b.length; i++) o += String.fromCharCode(b[i]);
-            return o;
-        };
-    }
-    if (typeof g.btoa === "undefined") {
-        g.btoa = function (str) {
-            const A = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-            str = String(str);
-            let o = "";
-            for (let i = 0; i < str.length; i += 3) {
-                const a = str.charCodeAt(i), b = str.charCodeAt(i + 1), c = str.charCodeAt(i + 2);
-                o += A[a >> 2] + A[((a & 3) << 4) | ((b || 0) >> 4)] +
-                    (isNaN(b) ? "=" : A[((b & 15) << 2) | ((c || 0) >> 6)]) + (isNaN(c) ? "=" : A[c & 63]);
-            }
-            return o;
-        };
-    }
-    if (typeof g.window === "undefined") g.window = g;
-    if (typeof g.self === "undefined") g.self = g;
-    if (typeof g.location === "undefined") {
-        g.location = {
-            href: "https://comix.to/", origin: "https://comix.to", host: "comix.to",
-            hostname: "comix.to", pathname: "/", protocol: "https:", search: "", hash: ""
-        };
-    }
-    if (typeof g.document === "undefined") {
-        const noop = function () { };
-        const el = function () {
-            return {
-                style: {}, children: [], childNodes: [], classList: { add: noop, remove: noop, contains: noop },
-                setAttribute: noop, getAttribute: function () { return null; }, removeAttribute: noop,
-                appendChild: noop, append: noop, prepend: noop, insertBefore: noop, removeChild: noop, remove: noop,
-                addEventListener: noop, removeEventListener: noop, contains: function () { return false; },
-                querySelector: function () { return null; }, querySelectorAll: function () { return []; },
-                getBoundingClientRect: function () { return { x: 0, y: 0, width: 0, height: 0, top: 0, left: 0 }; },
-                getContext: function () { return null; }
-            };
-        };
-        g.document = el();
-        g.document.cookie = "";
-        g.document.referrer = "";
-        g.document.title = "";
-        g.document.hidden = false;
-        g.document.visibilityState = "visible";
-        g.document.documentElement = el();
-        g.document.body = el();
-        g.document.head = el();
-        g.document.createElement = el;
-    }
+        return o;
+    };
+    // Host features the verified environment did not have stay hidden.
+    const hidden = ["crypto", "performance", "fetch", "process", "require", "module", "exports", "Buffer",
+        "XMLHttpRequest", "localStorage", "sessionStorage", "indexedDB", "screen", "history", "global",
+        "queueMicrotask", "MutationObserver", "Worker"];
+    for (let i = 0; i < hidden.length; i++) g[hidden[i]] = undefined;
+    return g;
 }
 
 // Evaluates the bundle and returns { request, response } interceptor functions.
@@ -217,8 +201,13 @@ function comixLoadSecure(src) {
     ret += "};";
     const body = src.slice(0, em.index) + ";" + ret;
 
-    comixPrepareEnv();
-    const mod = (new Function(body))();
+    const sb = comixSandbox();
+    const keys = [];
+    const vals = [];
+    for (const k in sb) {
+        if (/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(k)) { keys.push(k); vals.push(sb[k]); }
+    }
+    const mod = (new Function(keys.join(","), body)).apply(undefined, vals);
 
     // Find the installer: the exported function that registers interceptors.
     for (const k in mod) {
@@ -609,7 +598,7 @@ class DefaultExtension extends MProvider {
         }
         if (this.isTokenError(json)) {
             let msg = "Comix rejected the request token (" + (json.code || json.error || "invalid") + ").";
-            msg += " [v0.3.2 tok=" + COMIX_LAST_TOKEN + " env=" + COMIX_ENV + "]";
+            msg += " [v0.3.3 tok=" + COMIX_LAST_TOKEN + " env=" + COMIX_ENV + "]";
             if (COMIX_SESSION && COMIX_SESSION.error) msg += " Key refresh failed: " + COMIX_SESSION.error;
             return msg;
         }

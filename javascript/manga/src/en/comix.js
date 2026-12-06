@@ -9,7 +9,7 @@ const mangayomiSources = [
     "typeSource": "single",
     "itemType": 0,
     "isNsfw": false,
-    "version": "0.3.0",
+    "version": "0.3.1",
     "pkgPath": "manga/src/en/comix.js"
   }
 ];
@@ -473,28 +473,55 @@ class DefaultExtension extends MProvider {
         const mainUrl = comixResolveUrl(base + "/", mainPath);
         const mainSrc = (await this.client.get(mainUrl, { "Accept": "*/*" })).body || "";
 
-        // The signing bundle is secure-<build>-<hash>.js.  It is imported by
-        // apicore (or directly by main), so look in both.
-        let secUrl = "";
-        let sm = /secure-[A-Za-z0-9_-]+.js/.exec(mainSrc);
-        if (sm) {
-            secUrl = comixResolveUrl(mainUrl, sm[0]);
-        } else {
-            const am = /apicore-[A-Za-z0-9_-]+.js/.exec(mainSrc);
-            if (!am) throw new Error("Comix: api bundle not found");
-            const apiUrl = comixResolveUrl(mainUrl, am[0]);
-            const apiSrc = (await this.client.get(apiUrl, { "Accept": "*/*" })).body || "";
-            sm = /secure-[A-Za-z0-9_-]+.js/.exec(apiSrc);
-            if (!sm) throw new Error("Comix: signing bundle not found");
-            secUrl = comixResolveUrl(apiUrl, sm[0]);
-        }
-        const secSrc = (await this.client.get(secUrl, { "Accept": "*/*" })).body || "";
-
-        COMIX_SESSION = {
-            secure: comixLoadSecure(secSrc),
-            secUrl: secUrl
+        // The signing bundle is secure-<build>-<hash>.js, imported by main or
+        // apicore.  Collect candidates by name first; if the name scheme
+        // changes, fall back to trying every chunk the entry bundles reference.
+        const seen = {};
+        const named = [];
+        const others = [];
+        const addCandidates = function (text, from) {
+            const re = /[w./-]*[A-Za-z0-9_-]+.js/g;
+            let mm;
+            while ((mm = re.exec(text))) {
+                const u = comixResolveUrl(from, mm[0]);
+                if (seen[u] || u === from) continue;
+                seen[u] = true;
+                (/secure/i.test(mm[0]) ? named : others).push(u);
+            }
         };
-        return COMIX_SESSION;
+        addCandidates(home, base + "/");
+        addCandidates(mainSrc, mainUrl);
+        const am = /apicore-[A-Za-z0-9_-]+.js/.exec(mainSrc);
+        if (am) {
+            const apiUrl = comixResolveUrl(mainUrl, am[0]);
+            try {
+                addCandidates((await this.client.get(apiUrl, { "Accept": "*/*" })).body || "", apiUrl);
+            } catch (e) { }
+        }
+
+        const candidates = named.concat(others);
+        let lastError = "no signing bundle found";
+        for (let i = 0; i < candidates.length && i < 40; i++) {
+            let src = "";
+            try {
+                src = (await this.client.get(candidates[i], { "Accept": "*/*" })).body || "";
+            } catch (e) {
+                continue;
+            }
+            // Only VM-protected chunks that export an installer are of interest.
+            if (src.length < 20000 || !/exports*{[^}]*}s*;?s*$/.test(src)) continue;
+            try {
+                COMIX_SESSION = {
+                    secure: comixLoadSecure(src),
+                    secUrl: candidates[i]
+                };
+                return COMIX_SESSION;
+            } catch (e) {
+                lastError = String(e);
+            }
+        }
+        throw new Error("Comix: could not load the site's signing bundle (" + lastError +
+            "). The site changed its protection; the extension needs an update.");
     }
 
     // Decode one API response.  Depending on the endpoint and on how the

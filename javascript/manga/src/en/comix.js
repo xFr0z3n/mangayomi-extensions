@@ -9,7 +9,7 @@ const mangayomiSources = [
     "typeSource": "single",
     "itemType": 0,
     "isNsfw": false,
-    "version": "0.2.7",
+    "version": "0.3.0",
     "pkgPath": "manga/src/en/comix.js"
   }
 ];
@@ -18,45 +18,8 @@ const mangayomiSources = [
 // Constants and fallback data
 // ---------------------------------------------------------------------------
 
-const COMIX_B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 
-// Key assembled from apicore-tp5661-B_NTYwfs.js (build 35595e3de3c99889c1aa70,
-// token prefix si7).  Used only when live extraction fails.
-const COMIX_FALLBACK_KEY_HEX =
-    "8e9bf39b5831e3f9e924d459d4f65699096cbc056ddc96abd83f99e59b5aa92a" +
-    "137e52ee53c4c438c0bd2fe2a506279da9414abf82f99a9fd391c90c90879526" +
-    "792f9d7c9905e01e01a814f8280fe5d1d1b97f431d37777850d1050b494053e8" +
-    "af575a8bcd69095fe6ca903e328c3cf247e9f2c89048b4adee8df4206c907a2f" +
-    "3447631adb863c0afb4e4ed66c5fb778d43ac0ce9c731653b8877feb068543b8" +
-    "885fadc142ffc335008a11ba562f4b222ee32c640560c89c7df273eb60d3064a" +
-    "2b9d14cbe84da8aa9f0eaf6bdd1e82e06611383515a7468858bf73ac3e94e9ac" +
-    "4e1a5363ef145c8a6a6bb00d905eaffa2bf26da0de28ab51a175567da82b4699" +
-    "654185cf4cad688b79ee56dbea04050f9d66ba1361f83a50fb190885e3868728" +
-    "1cc5bbee444c74ea0766ab9457120f12cf31ee7f593dfc0e29ea9f591947d878" +
-    "f8f1c37fdf0616982cb1e26e5b5c5ea8fdc2ae12bf96ac1b76e40738d9586e1c" +
-    "281e757f97a385ed2c84b27b7db9cd5175cb268603b26b59b563cddccdd6bb55" +
-    "c064c758841e49564644890696a4ff86b6aa40e9e8867b24c7a957ca0fba2855" +
-    "c04e17657285a028c4f11ef5fedd331716bc422b71c61484da7d054d80597cec" +
-    "7b90526fb977986b0ae514e11e520e440d38135d24f2a6308f4fc68a02c9f190" +
-    "e16802c56e329c9ba8425d3c9d70dca2ad10ad1698f83ed11749c60dbda0cc2a" +
-    "663515c70c572eb2d1553300172abcb93cea040466054630d971f2aea5a49a7d" +
-    "925300c9bf2cfd6c8a678193ae9607acc216486bd40beca4ad1c511e0b1d1e8a" +
-    "fb5eea7ee1d94c640cf1a0a6d0dfb16371f6fb5f865a19d813087baa736e9416" +
-    "d706289dec51fa826ec1074ae2d884cb7febad09423d94a240c4f75bbf47aa81" +
-    "678b5a084ae2adefd8aa104253dadcadb7445116cd7a51c48405f2b551efd93c" +
-    "06ed2097a0874047d0eefa3d7a1786786ff11e71862b25e5320f60a658fd386b" +
-    "0dc30a84096e92e7b4d660ed01bb7cd7166305a248d135263bf2b276120f4abc" +
-    "512c7bad1712cba6e298dceb860427f64aeaff4ee2edfb73418d915dcf036885" +
-    "b29ebb346f7f41a9c90a5dc1ff449232485980c16f698c4fe559aeedff7a20da" +
-    "a4d0345f7f9c2d9c5c5a8f2cde11145e2b5e5de6ca0d23b7a864437007f302a2" +
-    "20f402d7ae865017f4dc51e8ca5db06f10ef888214d35821188f735c26d07d91" +
-    "f2ddcb571f27d52cb7bd345d1328e60737ff59fbd85d5536d261390a9bd53dad" +
-    "91d144cdf6b496c101537b31900a2a230605204514763e0284ac991594ed2f38" +
-    "3b8ec9befbc5459e61c91b77e4c38d14107749f19a12270efe9ad2bce178160b" +
-    "1293736eb6101aaa58e86b9c7dcdd5e6c066e1a9af438882018a4d43da81a31b" +
-    "5d48dbd896d77f00dc77ee86ae7219af620d3e082a4394954e91443b870366b5" +
-    "b8e61150dff759b143b66e1613d314bf5b5d1752fae503e5d00214bed1058871" +
-    "b9d89d32e18bb0f718a6d40b04daabc759435dd5cada6217177322f458c0efe9";
+const COMIX_B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 
 let COMIX_SESSION = null;
 
@@ -105,19 +68,6 @@ function comixUtf8Decode(bytes) {
     return s;
 }
 
-function comixB64UrlEncode(bytes) {
-    let out = "";
-    for (let i = 0; i < bytes.length; i += 3) {
-        const a = bytes[i];
-        const b = i + 1 < bytes.length ? bytes[i + 1] : null;
-        const c = i + 2 < bytes.length ? bytes[i + 2] : null;
-        out += COMIX_B64[a >> 2] + COMIX_B64[((a & 3) << 4) | ((b || 0) >> 4)];
-        if (b !== null) out += COMIX_B64[((b & 15) << 2) | ((c || 0) >> 6)];
-        if (c !== null) out += COMIX_B64[c & 63];
-    }
-    return out;
-}
-
 function comixB64Decode(str) {
     const lookup = {};
     for (let i = 0; i < 64; i++) lookup[COMIX_B64[i]] = i;
@@ -138,375 +88,193 @@ function comixB64Decode(str) {
     return new Uint8Array(out);
 }
 
-function comixHexToBytes(hex) {
-    const out = new Uint8Array(hex.length / 2);
-    for (let i = 0; i < out.length; i++) out[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
-    return out;
-}
-
 // ---------------------------------------------------------------------------
-// apicore bundle: string decoder, key assembly, token, response decrypt
+// Request signing: the site's own `secure` bundle
 // ---------------------------------------------------------------------------
 
-// Every site build re-runs the obfuscator, which renames all identifiers,
-// reshuffles the string table and changes the index offset and rotation
-// checksum.  Nothing below hardcodes those: they are read from the bundle.
+// The site signs every API call (the `_` query token) and decrypts responses
+// inside a JS-VM protected bundle (secure-<build>-<hash>.js).  Each build
+// rekeys and re-obfuscates it, so nothing is reimplemented here: the bundle is
+// downloaded, evaluated, and its own axios interceptors are driven directly.
+// The bundle exports an installer r(client, handler) that registers a request
+// interceptor (adds params._) and a response interceptor (decrypts).  It only
+// needs a handful of browser globals, provided by comixPrepareEnv().
 
-function comixEscRe(s) {
-    return s.replace(/[$]/g, "\\$");
-}
-
-// Evaluates the rotation checksum expression: numbers, + - * /, parentheses
-// and parseInt(<decoder>(<n>)) terms.  term(n) returns the parseInt value.
-function comixEvalExpr(expr, term) {
-    const toks = [];
-    const re = /\s*(parseInt\([\w$]+\((\d+)\)\)|\d+(?:\.\d+)?|[-+*\/()])/y;
-    let pos = 0;
-    while (pos < expr.length) {
-        re.lastIndex = pos;
-        const m = re.exec(expr);
-        if (!m) throw new Error("checksum token at " + pos);
-        if (m[2] !== undefined) toks.push({ t: "n", v: term(parseInt(m[2], 10)) });
-        else if (/^\d/.test(m[1])) toks.push({ t: "n", v: parseFloat(m[1]) });
-        else toks.push({ t: m[1] });
-        pos = re.lastIndex;
-    }
-    let i = 0;
-    function prim() {
-        const k = toks[i++];
-        if (!k) throw new Error("checksum eof");
-        if (k.t === "n") return k.v;
-        if (k.t === "-") return -prim();
-        if (k.t === "+") return +prim();
-        if (k.t === "(") {
-            const v = add();
-            i++;
-            return v;
+function comixPrepareEnv() {
+    const g = typeof globalThis !== "undefined" ? globalThis : this;
+    // navigator.appCodeName is mixed into the VM's decryption key.
+    try {
+        if (typeof g.navigator === "undefined") {
+            g.navigator = { appCodeName: "Mozilla", userAgent: "Mozilla/5.0" };
+        } else if (!g.navigator.appCodeName) {
+            try { g.navigator.appCodeName = "Mozilla"; } catch (e) { }
+            if (!g.navigator.appCodeName) {
+                Object.defineProperty(g, "navigator", {
+                    value: { appCodeName: "Mozilla", userAgent: "Mozilla/5.0" },
+                    configurable: true, writable: true
+                });
+            }
         }
-        throw new Error("checksum token " + k.t);
+    } catch (e) { }
+    // The bundle schedules background checks; engines without timers get
+    // no-ops (the signing path does not depend on them).
+    const timerNames = ["setTimeout", "setInterval", "clearTimeout", "clearInterval"];
+    for (let i = 0; i < timerNames.length; i++) {
+        if (typeof g[timerNames[i]] === "undefined") g[timerNames[i]] = function () { return 0; };
     }
-    function mul() {
-        let v = prim();
-        while (i < toks.length && (toks[i].t === "*" || toks[i].t === "/")) {
-            const op = toks[i++].t;
-            const r = prim();
-            v = op === "*" ? v * r : v / r;
-        }
-        return v;
+    if (typeof g.TextEncoder === "undefined") {
+        g.TextEncoder = function () { this.encoding = "utf-8"; };
+        g.TextEncoder.prototype.encode = function (str) { return comixUtf8Encode(String(str === undefined ? "" : str)); };
     }
-    function add() {
-        let v = mul();
-        while (i < toks.length && (toks[i].t === "+" || toks[i].t === "-")) {
-            const op = toks[i++].t;
-            const r = mul();
-            v = op === "+" ? v + r : v - r;
-        }
-        return v;
-    }
-    return add();
-}
-
-function comixMakeDecoder(src) {
-    // function V(c,K){c-=446;const C=A();...
-    const dm = /function ([\w$]+)\(([\w$]+),[\w$]+\)\{\2-=(\d+);const [\w$]+=([\w$]+)\(\)/.exec(src);
-    if (!dm) throw new Error("decoder function not found");
-    const decName = dm[1];
-    const base = parseInt(dm[3], 10);
-    const arrFn = dm[4];
-
-    const am = new RegExp("function " + comixEscRe(arrFn) + "\\(\\)\\{const [\\w$]+=\\[(.*?)\\];").exec(src);
-    if (!am) throw new Error("decoder table not found");
-    let JO = JSON.parse("[" + am[1] + "]");
-
-    const alm = /"([A-Za-z0-9+\/=]{65})"\.indexOf/.exec(src);
-    const ALPHA = alm ? alm[1] : "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+/=";
-
-    // !function(){const V0=V,t=A();for(;;)try{if(187294===<expr>)break;...
-    const rm = new RegExp("!function\\(\\)\\{const [\\w$]+=" + comixEscRe(decName) + ",[\\w$]+=" +
-        comixEscRe(arrFn) + "\\(\\);for\\(;;\\)try\\{if\\((.*?)\\)break;").exec(src);
-    if (!rm) throw new Error("decoder rotation not found");
-    const cond = rm[1];
-    let target, expr;
-    const cm1 = /^(-?\d+)===(.*)$/.exec(cond);
-    const cm2 = /^(.*)===(-?\d+)$/.exec(cond);
-    if (cm1) { target = parseInt(cm1[1], 10); expr = cm1[2]; }
-    else if (cm2) { target = parseInt(cm2[2], 10); expr = cm2[1]; }
-    else throw new Error("decoder checksum not found");
-
-    function qWith(arr, n) {
-        const s = arr[n - base];
-        if (s === undefined) throw new Error("decoder index " + n);
-        const out = [];
-        let J = 0, P = 0;
-        for (let i = 0; i < s.length; i++) {
-            const I = ALPHA.indexOf(s.charAt(i));
-            if (I === -1) continue;
-            J = (P % 4) ? 64 * J + I : I;
-            if (P % 4) out.push((J >> ((-2 * (P + 1)) & 6)) & 255);
-            P++;
-        }
-        return comixUtf8Decode(new Uint8Array(out));
-    }
-
-    function jsInt(s) {
-        const m = /^\s*([+-]?\d+)/.exec(s);
-        return m ? parseInt(m[1], 10) : NaN;
-    }
-
-    function checksum(arr) {
-        try {
-            return comixEvalExpr(expr, function (n) { return jsInt(qWith(arr, n)); });
-        } catch (e) {
-            return NaN;
-        }
-    }
-
-    let rot = -1;
-    for (let r = 0; r < JO.length; r++) {
-        if (checksum(JO) === target) {
-            rot = r;
-            break;
-        }
-        JO.push(JO.shift());
-    }
-    if (rot === -1) throw new Error("decoder rotation not found");
-
-    return {
-        rot: rot,
-        q: function (n) { return qWith(JO, n); }
-    };
-}
-
-function comixSafeQ(q, n) {
-    try { return q(n); } catch (e) { return null; }
-}
-
-function comixBuildKey(src, q) {
-    let m;
-
-    // Key pieces: const cH={};cH.id=Vp(608),cH[Vp(1270)]=0,cH[Vp(1163)]=248,cH[Vp(1169)]=1;
-    const entries = {};
-    let entryCount = 0;
-    const entRe = /const ([\w$]+)=\{\};\1\.id=[\w$]+\((\d+)\)((?:,\1\[[\w$]+\(\d+\)\]=\d+)+);/g;
-    while ((m = entRe.exec(src))) {
-        const props = {};
-        const pr = /\[[\w$]+\((\d+)\)\]=(\d+)/g;
-        let pm;
-        while ((pm = pr.exec(m[3]))) props[comixSafeQ(q, parseInt(pm[1], 10))] = parseInt(pm[2], 10);
-        entries[m[1]] = { id: comixSafeQ(q, parseInt(m[2], 10)), props: props };
-        entryCount++;
-    }
-    if (!entryCount) throw new Error("key entries not found");
-
-    // Field roles come from the piece decoder call: Dj(C.id, C[<mode>], C[<xor>]).
-    // The remaining numeric field is the offset into the key.
-    const rm = /[\w$]+\(([\w$]+)\.id,\1\[[\w$]+\((\d+)\)\],\1\[[\w$]+\((\d+)\)\]\)/.exec(src);
-    if (!rm) throw new Error("key piece decoder not found");
-    const modeName = comixSafeQ(q, parseInt(rm[2], 10));
-    const xorName = comixSafeQ(q, parseInt(rm[3], 10));
-
-    const byName = {};
-    for (const name in entries) {
-        const ent = entries[name];
-        let offName = null;
-        for (const pn in ent.props) if (pn !== modeName && pn !== xorName) offName = pn;
-        if (offName === null || ent.props[modeName] === undefined || ent.props[xorName] === undefined) continue;
-        byName[name] = {
-            id: ent.id,
-            offset: ent.props[offName],
-            xor: ent.props[xorName],
-            mode: ent.props[modeName]
+    if (typeof g.TextDecoder === "undefined") {
+        g.TextDecoder = function () { this.encoding = "utf-8"; };
+        g.TextDecoder.prototype.decode = function (buf) {
+            if (!buf) return "";
+            return comixUtf8Decode(buf instanceof Uint8Array ? buf : new Uint8Array(buf.buffer ? buf.buffer : buf));
         };
     }
+    if (typeof g.atob === "undefined") {
+        g.atob = function (str) {
+            const b = comixB64Decode(String(str));
+            let o = "";
+            for (let i = 0; i < b.length; i++) o += String.fromCharCode(b[i]);
+            return o;
+        };
+    }
+    if (typeof g.btoa === "undefined") {
+        g.btoa = function (str) {
+            const A = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+            str = String(str);
+            let o = "";
+            for (let i = 0; i < str.length; i += 3) {
+                const a = str.charCodeAt(i), b = str.charCodeAt(i + 1), c = str.charCodeAt(i + 2);
+                o += A[a >> 2] + A[((a & 3) << 4) | ((b || 0) >> 4)] +
+                    (isNaN(b) ? "=" : A[((b & 15) << 2) | ((c || 0) >> 6)]) + (isNaN(c) ? "=" : A[c & 63]);
+            }
+            return o;
+        };
+    }
+    if (typeof g.window === "undefined") g.window = g;
+    if (typeof g.self === "undefined") g.self = g;
+    if (typeof g.location === "undefined") {
+        g.location = {
+            href: "https://comix.to/", origin: "https://comix.to", host: "comix.to",
+            hostname: "comix.to", pathname: "/", protocol: "https:", search: "", hash: ""
+        };
+    }
+    if (typeof g.document === "undefined") {
+        const noop = function () { };
+        const el = function () {
+            return {
+                style: {}, children: [], childNodes: [], classList: { add: noop, remove: noop, contains: noop },
+                setAttribute: noop, getAttribute: function () { return null; }, removeAttribute: noop,
+                appendChild: noop, append: noop, prepend: noop, insertBefore: noop, removeChild: noop, remove: noop,
+                addEventListener: noop, removeEventListener: noop, contains: function () { return false; },
+                querySelector: function () { return null; }, querySelectorAll: function () { return []; },
+                getBoundingClientRect: function () { return { x: 0, y: 0, width: 0, height: 0, top: 0, left: 0 }; },
+                getContext: function () { return null; }
+            };
+        };
+        g.document = el();
+        g.document.cookie = "";
+        g.document.referrer = "";
+        g.document.title = "";
+        g.document.hidden = false;
+        g.document.visibilityState = "visible";
+        g.document.documentElement = el();
+        g.document.body = el();
+        g.document.head = el();
+        g.document.createElement = el;
+    }
+}
 
-    // Piece data: Bj[Vp(1148)]=[77,176,...] or Bj[Vp(1184)]=Vp(1805).  Group by
-    // object and keep the one that holds every piece id.
-    const stores = {};
-    const stRe = /([\w$]+)\[[\w$]+\((\d+)\)\]=(?:\[([0-9,]*)\]|[\w$]+\((\d+)\))/g;
-    while ((m = stRe.exec(src))) {
-        const k = comixSafeQ(q, parseInt(m[2], 10));
-        if (k === null) continue;
-        let val;
-        if (m[3] !== undefined) {
-            val = m[3].split(",").filter(function (x) { return x !== ""; }).map(Number);
+// Evaluates the bundle and returns { request, response } interceptor functions.
+function comixLoadSecure(src) {
+    if (/(^|[;}\s])import\s*[{*"'(]/.test(src.slice(0, 2000))) {
+        throw new Error("secure bundle has imports");
+    }
+    const em = /export\s*\{([^}]*)\}\s*;?\s*$/.exec(src);
+    if (!em) throw new Error("secure bundle exports not found");
+    const names = [];
+    const pairs = em[1].split(",");
+    for (let i = 0; i < pairs.length; i++) {
+        const parts = pairs[i].trim().split(/\s+as\s+/);
+        if (parts[0]) names.push({ local: parts[0], exported: parts[parts.length - 1] });
+    }
+    let ret = "return {";
+    for (let i = 0; i < names.length; i++) ret += (i ? "," : "") + JSON.stringify(names[i].exported) + ":" + names[i].local;
+    ret += "};";
+    const body = src.slice(0, em.index) + ";" + ret;
+
+    comixPrepareEnv();
+    const mod = (new Function(body))();
+
+    // Find the installer: the exported function that registers interceptors.
+    for (const k in mod) {
+        if (typeof mod[k] !== "function") continue;
+        let req = null, res = null;
+        const client = {
+            interceptors: {
+                request: { use: function (f) { req = f; } },
+                response: { use: function (f) { res = f; } }
+            }
+        };
+        try {
+            mod[k](client, function () { });
+        } catch (e) {
+            continue;
+        }
+        if (req) return { request: req, response: res };
+    }
+    throw new Error("secure bundle installer not found");
+}
+
+// "order[x]" / "types[0]" flat keys -> nested objects / arrays, the shape the
+// site's own axios call passes to the interceptor.
+function comixNestParams(flat) {
+    const out = {};
+    for (const key in flat) {
+        if (!Object.prototype.hasOwnProperty.call(flat, key)) continue;
+        const v = flat[key];
+        if (v === undefined || v === null || v === "") continue;
+        const m = /^([^\[]+)((?:\[[^\]]*\])*)$/.exec(key);
+        if (!m || !m[2]) { out[key] = v; continue; }
+        const path = [m[1]];
+        const re = /\[([^\]]*)\]/g;
+        let pm;
+        while ((pm = re.exec(m[2]))) path.push(pm[1]);
+        let cur = out;
+        for (let i = 0; i < path.length - 1; i++) {
+            const nextIsIndex = /^\d+$/.test(path[i + 1]) || path[i + 1] === "";
+            if (cur[path[i]] === undefined) cur[path[i]] = nextIsIndex ? [] : {};
+            cur = cur[path[i]];
+        }
+        const last = path[path.length - 1];
+        if (Array.isArray(cur)) {
+            if (last === "") cur.push(v); else cur[parseInt(last, 10)] = v;
         } else {
-            val = comixSafeQ(q, parseInt(m[4], 10));
-            if (val === null) continue;
+            cur[last] = v;
         }
-        if (!stores[m[1]]) stores[m[1]] = {};
-        stores[m[1]][k] = val;
-    }
-    let wj = null;
-    for (const sn in stores) {
-        let ok = true;
-        for (const en in byName) {
-            if (stores[sn][byName[en].id] === undefined) { ok = false; break; }
-        }
-        if (ok) { wj = stores[sn]; break; }
-    }
-    if (!wj) throw new Error("key data not found");
-
-    // Assembly order: var Cj=[cH,cY,...] listing only piece names.
-    let order = null;
-    const orRe = /(?:var|let|const) [\w$]+=\[([\w$]+(?:,[\w$]+)*)\]/g;
-    while ((m = orRe.exec(src))) {
-        const names = m[1].split(",");
-        let all = names.length > 1;
-        for (let i = 0; i < names.length && all; i++) if (!byName[names[i]]) all = false;
-        if (all) { order = names; break; }
-    }
-    if (!order) throw new Error("key order not found");
-
-    const key = new Uint8Array(1088);
-    for (let oi = 0; oi < order.length; oi++) {
-        const e = byName[order[oi]];
-        if (!e) throw new Error("key entry " + order[oi]);
-        const mv = wj[e.id];
-        if (mv === undefined) throw new Error("key data " + e.id);
-        let Y;
-        if (e.mode === 1) {
-            Y = [];
-            for (let i = 0; i < mv.length; i++) Y.push(mv.charCodeAt(i) - 33);
-        } else if (e.mode === 2) {
-            Y = mv.slice(1);
-        } else {
-            Y = mv;
-        }
-        for (let i = 0; i < Y.length; i++) key[e.offset + i] = (Y[i] ^ e.xor) & 255;
-    }
-    return key;
-}
-
-// Token prefix ("kid"): cu[Vp(779)]=Vp(1809) where Vp(779) decodes to "kid".
-function comixFindPrefix(src, q) {
-    let m;
-    const re = /[\w$]+\[[\w$]+\((\d+)\)\]=[\w$]+\((\d+)\)/g;
-    while ((m = re.exec(src))) {
-        if (comixSafeQ(q, parseInt(m[1], 10)) === "kid") {
-            const v = comixSafeQ(q, parseInt(m[2], 10));
-            if (v && /^[A-Za-z0-9_-]{1,16}$/.test(v)) return v;
-        }
-    }
-    const lm = /["']?kid["']?\s*:\s*[\w$]+\((\d+)\)/.exec(src);
-    if (lm) {
-        const v = comixSafeQ(q, parseInt(lm[1], 10));
-        if (v && /^[A-Za-z0-9_-]{1,16}$/.test(v)) return v;
-    }
-    throw new Error("token prefix not found");
-}
-
-const COMIX_SHA_K = [
-    1116352408, 1899447441, 3049323471, 3921009573, 961987163, 1508970993,
-    2453635748, 2870763221, 3624381080, 310598401, 607225278, 1426881987,
-    1925078388, 2162078206, 2614888103, 3248222580, 3835390401, 4022224774,
-    264347078, 604807628, 770255983, 1249150122, 1555081692, 1996064986,
-    2554220882, 2821834349, 2952996808, 3210313671, 3336571891, 3584528711,
-    113926993, 338241895, 666307205, 773529912, 1294757372, 1396182291,
-    1695183700, 1986661051, 2177026350, 2456956037, 2730485921, 2820302411,
-    3259730800, 3345764771, 3516065817, 3600352804, 4094571909, 275423344,
-    430227734, 506948616, 659060556, 883997877, 958139571, 1322822218,
-    1537002063, 1747873779, 1955562222, 2024104815, 2227730452, 2361852424,
-    2428436474, 2756734187, 3204031479, 3329325298
-];
-
-function comixRotr(x, n) {
-    return ((x >>> n) | (x << (32 - n))) >>> 0;
-}
-
-function comixShaCompress(state, block) {
-    const w = new Array(64);
-    for (let i = 0; i < 16; i++) {
-        w[i] = ((block[i * 4] << 24) | (block[i * 4 + 1] << 16) |
-            (block[i * 4 + 2] << 8) | block[i * 4 + 3]) >>> 0;
-    }
-    for (let i = 16; i < 64; i++) {
-        const s0 = (comixRotr(w[i - 15], 7) ^ comixRotr(w[i - 15], 18) ^ (w[i - 15] >>> 3)) >>> 0;
-        const s1 = (comixRotr(w[i - 2], 17) ^ comixRotr(w[i - 2], 19) ^ (w[i - 2] >>> 10)) >>> 0;
-        w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
-    }
-    let a = state[0], b = state[1], c = state[2], d = state[3];
-    let e = state[4], f = state[5], g = state[6], h = state[7];
-    for (let i = 0; i < 64; i++) {
-        const S1 = (comixRotr(e, 6) ^ comixRotr(e, 11) ^ comixRotr(e, 25)) >>> 0;
-        const ch = ((e & f) ^ ((~e) & g)) >>> 0;
-        const t1 = (h + S1 + ch + COMIX_SHA_K[i] + w[i]) >>> 0;
-        const S0 = (comixRotr(a, 2) ^ comixRotr(a, 13) ^ comixRotr(a, 22)) >>> 0;
-        const maj = ((a & b) ^ (a & c) ^ (b & c)) >>> 0;
-        const t2 = (S0 + maj) >>> 0;
-        h = g; g = f; f = e; e = (d + t1) >>> 0;
-        d = c; c = b; b = a; a = (t1 + t2) >>> 0;
-    }
-    return [
-        (state[0] + a) >>> 0, (state[1] + b) >>> 0, (state[2] + c) >>> 0, (state[3] + d) >>> 0,
-        (state[4] + e) >>> 0, (state[5] + f) >>> 0, (state[6] + g) >>> 0, (state[7] + h) >>> 0
-    ];
-}
-
-// SHA-256 with a caller-supplied initial state and a length offset.  This is
-// the site's Wj() variant, not standard SHA-256.
-function comixSha256Custom(stateBytes, data, offset) {
-    let state = [];
-    for (let i = 0; i < 8; i++) {
-        state.push(((stateBytes[i * 4] << 24) | (stateBytes[i * 4 + 1] << 16) |
-            (stateBytes[i * 4 + 2] << 8) | stateBytes[i * 4 + 3]) >>> 0);
-    }
-    const total = offset + data.length;
-    let W = data.length + 1;
-    while (W % 64 !== 56) W++;
-    const D = new Uint8Array(W + 8);
-    D.set(data);
-    D[data.length] = 0x80;
-    const bits = 8 * total;
-    const hi = Math.floor(bits / 4294967296);
-    const lo = bits >>> 0;
-    D[W] = (hi >>> 24) & 255;
-    D[W + 1] = (hi >>> 16) & 255;
-    D[W + 2] = (hi >>> 8) & 255;
-    D[W + 3] = hi & 255;
-    D[W + 4] = (lo >>> 24) & 255;
-    D[W + 5] = (lo >>> 16) & 255;
-    D[W + 6] = (lo >>> 8) & 255;
-    D[W + 7] = lo & 255;
-    for (let i = 0; i < D.length; i += 64) {
-        state = comixShaCompress(state, D.subarray(i, i + 64));
-    }
-    const out = new Uint8Array(32);
-    for (let i = 0; i < 8; i++) {
-        out[i * 4] = (state[i] >>> 24) & 255;
-        out[i * 4 + 1] = (state[i] >>> 16) & 255;
-        out[i * 4 + 2] = (state[i] >>> 8) & 255;
-        out[i * 4 + 3] = state[i] & 255;
     }
     return out;
 }
 
-function comixBuildToken(key, prefix, input) {
-    const h1 = comixSha256Custom(key.subarray(0, 32), comixUtf8Encode(input), 64);
-    const h2 = comixSha256Custom(key.subarray(32, 64), h1, 64);
-    return prefix + "." + comixB64UrlEncode(h2).slice(0, 16);
-}
-
-function comixDecrypt(key, encoded) {
-    if (!encoded || typeof encoded !== "string") return "";
-    const raw = comixB64Decode(encoded);
-    const rot = ((raw[0] << 8) | raw[1]) % 1024;
-    const Y = key.slice(64, 1088);
-    const l = new Uint8Array(1024);
-    l.set(Y.subarray(rot));
-    l.set(Y.subarray(0, rot), 1024 - rot);
-
-    const w = new Uint8Array(raw.length + 2);
-    w.set(raw, 2);
-    const Hlen = w.length;
-    const p = Hlen >> 2;
-    const buf = new Uint8Array(Math.ceil(Hlen / 4) * 4);
-    buf.set(w);
-    const words = new Uint32Array(buf.buffer);
-    const D = new Uint32Array(l.buffer);
-    for (let J = 1; J < p; J++) words[J] ^= D[(J - 1) % 256];
-    w.set(new Uint8Array(buf.buffer, 0, Hlen));
-    for (let O = p * 4; O < Hlen; O++) w[O] ^= l[(O - 4) % 1024];
-    return comixUtf8Decode(w.subarray(4, Hlen));
+// axios-style query string (brackets percent-encoded, arrays as k[]=v).
+function comixSerialize(params) {
+    const parts = [];
+    function add(k, v) {
+        if (v === undefined || v === null) return;
+        if (Array.isArray(v)) {
+            for (let i = 0; i < v.length; i++) add(k + "[]", v[i]);
+        } else if (typeof v === "object") {
+            for (const s in v) add(k + "[" + s + "]", v[s]);
+        } else {
+            parts.push(encodeURIComponent(k).replace(/%5B/gi, "%5B").replace(/%5D/gi, "%5D") +
+                "=" + encodeURIComponent(String(v)));
+        }
+    }
+    for (const k in params) if (Object.prototype.hasOwnProperty.call(params, k)) add(k, params[k]);
+    return parts.join("&");
 }
 
 // ---------------------------------------------------------------------------
@@ -644,8 +412,9 @@ class DefaultExtension extends MProvider {
         return headers;
     }
 
-    apiHeaders() {
+    apiHeaders(extra) {
         const headers = this.identityHeaders();
+        if (extra) for (const k in extra) headers[k] = extra[k];
         headers["Accept"] = "application/json, text/plain, */*";
         headers["Referer"] = this.getBaseUrl() + "/";
         headers["Origin"] = this.getBaseUrl();
@@ -683,90 +452,112 @@ class DefaultExtension extends MProvider {
         if (COMIX_SESSION) return COMIX_SESSION;
 
         const base = this.getBaseUrl();
-        try {
-            const homeRes = await this.client.get(base + "/", {
-                "Accept": "text/html,application/xhtml+xml"
-            });
-            const home = homeRes.body || "";
+        const home = (await this.client.get(base + "/", {
+            "Accept": "text/html,application/xhtml+xml"
+        })).body || "";
 
-            let mainPath = "";
-            let m = /src="([^"]*main-[^"]+\.js)"/.exec(home);
-            if (m) {
-                mainPath = m[1];
-            } else {
-                const re = /src="([^"]+\.js)"/g;
-                while ((m = re.exec(home))) {
-                    if (/main[-.]/.test(m[1])) {
-                        mainPath = m[1];
-                        break;
-                    }
+        let mainPath = "";
+        let m = /src="([^"]*main-[^"]+.js)"/.exec(home);
+        if (m) {
+            mainPath = m[1];
+        } else {
+            const re = /src="([^"]+.js)"/g;
+            while ((m = re.exec(home))) {
+                if (/main[-.]/.test(m[1])) {
+                    mainPath = m[1];
+                    break;
                 }
             }
-            if (!mainPath) throw new Error("main bundle not found");
-
-            const mainUrl = comixResolveUrl(base + "/", mainPath);
-            const mainRes = await this.client.get(mainUrl, {
-                "Accept": "*/*"
-            });
-            const mainSrc = mainRes.body || "";
-
-            const am = /apicore-[A-Za-z0-9_-]+\.js/.exec(mainSrc);
-            if (!am) throw new Error("apicore bundle not found");
-            const apiUrl = comixResolveUrl(mainUrl, am[0]);
-
-            const apiRes = await this.client.get(apiUrl, {
-                "Accept": "*/*"
-            });
-            const apiSrc = apiRes.body || "";
-
-            const dec = comixMakeDecoder(apiSrc);
-            const key = comixBuildKey(apiSrc, dec.q);
-            const prefix = comixFindPrefix(apiSrc, dec.q);
-
-            COMIX_SESSION = {
-                key: key,
-                prefix: prefix,
-                apiUrl: apiUrl,
-                mainUrl: mainUrl,
-                source: "live"
-            };
-        } catch (e) {
-            COMIX_SESSION = {
-                key: comixHexToBytes(COMIX_FALLBACK_KEY_HEX),
-                prefix: "si7",
-                apiUrl: "",
-                mainUrl: "",
-                source: "fallback",
-                error: String(e)
-            };
         }
+        if (!mainPath) throw new Error("Comix: main bundle not found");
+        const mainUrl = comixResolveUrl(base + "/", mainPath);
+        const mainSrc = (await this.client.get(mainUrl, { "Accept": "*/*" })).body || "";
+
+        // The signing bundle is secure-<build>-<hash>.js.  It is imported by
+        // apicore (or directly by main), so look in both.
+        let secUrl = "";
+        let sm = /secure-[A-Za-z0-9_-]+.js/.exec(mainSrc);
+        if (sm) {
+            secUrl = comixResolveUrl(mainUrl, sm[0]);
+        } else {
+            const am = /apicore-[A-Za-z0-9_-]+.js/.exec(mainSrc);
+            if (!am) throw new Error("Comix: api bundle not found");
+            const apiUrl = comixResolveUrl(mainUrl, am[0]);
+            const apiSrc = (await this.client.get(apiUrl, { "Accept": "*/*" })).body || "";
+            sm = /secure-[A-Za-z0-9_-]+.js/.exec(apiSrc);
+            if (!sm) throw new Error("Comix: signing bundle not found");
+            secUrl = comixResolveUrl(apiUrl, sm[0]);
+        }
+        const secSrc = (await this.client.get(secUrl, { "Accept": "*/*" })).body || "";
+
+        COMIX_SESSION = {
+            secure: comixLoadSecure(secSrc),
+            secUrl: secUrl
+        };
         return COMIX_SESSION;
     }
 
-    // Decode one API response.  The site answers with plain JSON normally and
-    // with {"e":"..."} plus an `x-enc: 2` header when response encryption is
-    // enabled.  Returns null when the body is not JSON.
-    parseApiResponse(res, session) {
-        let body = String(res.body || "").replace(/^\s+/, "");
+    // Decode one API response.  Depending on the endpoint and on how the
+    // token was minted the site answers with plain JSON, with {"e":"..."}
+    // JSON (x-enc: 2), or with an encrypted binary body (x-enc: 3,
+    // application/octet-stream).  The bundle's own response interceptor
+    // decrypts the last two.  Mangayomi's HTTP layer hands binary bodies over
+    // as a latin1 string, so every char code is one byte.
+    async parseApiResponse(res, session, cfg) {
         const headers = res.headers || {};
-        let enc = "";
+        const lower = {};
+        let enc = "", ctype = "";
         for (const hk in headers) {
-            if (String(hk).toLowerCase() === "x-enc") { enc = headers[hk]; break; }
+            const lk = String(hk).toLowerCase();
+            lower[lk] = headers[hk];
+            if (lk === "x-enc") enc = String(headers[hk]);
+            else if (lk === "content-type") ctype = String(headers[hk]).toLowerCase();
         }
+        const raw = String(res.body || "");
+        const binary = ctype.indexOf("octet-stream") !== -1 && !/^s*[[{]/.test(raw);
+        const encJson = !binary && /^s*{s*"e"s*:/.test(raw);
 
-        if (/^\{\s*"e"\s*:/.test(body)) {
-            try {
-                body = comixDecrypt(session.key, JSON.parse(body).e);
-            } catch (e) { }
-        } else if (String(enc) === "2") {
-            try {
-                const obj = JSON.parse(body);
-                if (obj && obj.e) body = comixDecrypt(session.key, obj.e);
-            } catch (e) { }
+        if (binary || encJson) {
+            let data;
+            if (binary) {
+                const bytes = new Uint8Array(raw.length);
+                for (let i = 0; i < raw.length; i++) {
+                    const c = raw.charCodeAt(i);
+                    if (c > 255) throw new Error("Comix: binary response was text-decoded by the app");
+                    bytes[i] = c;
+                }
+                data = bytes.buffer;
+            } else {
+                data = JSON.parse(raw);
+                if (enc === "") lower["x-enc"] = "2";
+            }
+            const out = await session.secure.response({
+                data: data,
+                status: res.statusCode || 200,
+                statusText: "",
+                headers: lower,
+                config: cfg,
+                request: {}
+            });
+            let d = out && out.data !== undefined ? out.data : out;
+            if (d && typeof d === "object" && !Array.isArray(d) && d.byteLength !== undefined) {
+                d = comixUtf8Decode(d instanceof Uint8Array ? d : new Uint8Array(d));
+            }
+            if (typeof d === "string") {
+                try { d = JSON.parse(d); } catch (e) { return null; }
+            }
+            if (!d || typeof d !== "object") return null;
+            // The interceptor unwraps {status:"ok", result} on success, so put
+            // the envelope back.  Error bodies are passed through untouched.
+            if ((res.statusCode || 200) < 400 && d.error === undefined && d.code === undefined &&
+                !(d.status === "ok" && d.result !== undefined)) {
+                return { status: "ok", result: d };
+            }
+            return d;
         }
 
         try {
-            return JSON.parse(body);
+            return JSON.parse(raw.replace(/^s+/, ""));
         } catch (e) {
             return null;
         }
@@ -808,24 +599,25 @@ class DefaultExtension extends MProvider {
 
     async apiGet(path, params) {
         let session = await this.ensureSession();
-        let res = await this.client.get(this.buildApiUrl(path, params, session), this.apiHeaders());
-        let json = this.parseApiResponse(res, session);
+        let req = await this.buildApiRequest(path, params, session);
+        let res = await this.client.get(req.url, this.apiHeaders(req.headers));
+        let json = await this.parseApiResponse(res, session, req.cfg);
 
-        // A bundle rotation makes every request fail with a token error.  Drop
-        // the cached key, rediscover it, and try the request exactly once more.
+        // A build rotation makes every request fail with a token error.  Drop
+        // the cached bundle, load the new one, and try the request once more.
         if (json && this.isTokenError(json)) {
             COMIX_SESSION = null;
             session = await this.ensureSession();
-            res = await this.client.get(this.buildApiUrl(path, params, session), this.apiHeaders());
-            json = this.parseApiResponse(res, session);
+            req = await this.buildApiRequest(path, params, session);
+            res = await this.client.get(req.url, this.apiHeaders(req.headers));
+            json = await this.parseApiResponse(res, session, req.cfg);
         }
 
         if (!json) {
             throw new Error("Comix: unreadable response (HTTP " + res.statusCode + ")");
         }
         if (typeof json.e === "string" && json.result === undefined && json.status === undefined) {
-            throw new Error("Comix: could not decrypt the API response. " +
-                "The site may have rotated its signing key; reopen the source to refresh it.");
+            throw new Error("Comix: could not decrypt the API response.");
         }
         const message = this.apiError(json);
         if (message) throw new Error(message);
@@ -835,41 +627,29 @@ class DefaultExtension extends MProvider {
         return json;
     }
 
-    buildApiUrl(path, params, session) {
-        const keys = [];
-        for (const k in (params || {})) {
-            if (!Object.prototype.hasOwnProperty.call(params, k)) continue;
-            const v = params[k];
-            if (v === undefined || v === null || v === "") continue;
-            keys.push(k);
+    // Runs the site's own request interceptor on an axios-shaped config and
+    // turns the result into a URL (plus any headers it adds).
+    async buildApiRequest(path, params, session) {
+        const cfg = {
+            method: "get",
+            url: path,
+            baseURL: this.getBaseUrl() + "/api/v1",
+            params: comixNestParams(params || {}),
+            headers: {}
+        };
+        const out = (await session.secure.request(cfg)) || cfg;
+        const outParams = out.params || cfg.params;
+        const qs = comixSerialize(outParams);
+        const extra = {};
+        const oh = out.headers || {};
+        for (const hk in oh) {
+            if (typeof oh[hk] === "string") extra[hk] = oh[hk];
         }
-        keys.sort();
-
-        const rawParts = [];
-        const urlParts = [];
-        for (let ki = 0; ki < keys.length; ki++) {
-            const k = keys[ki];
-            const v = params[k];
-            if (Array.isArray(v)) {
-                for (let i = 0; i < v.length; i++) {
-                    rawParts.push(k + "[" + i + "]=" + v[i]);
-                    urlParts.push(encodeURIComponent(k) + "%5B" + i + "%5D=" + encodeURIComponent(String(v[i])));
-                }
-            } else {
-                rawParts.push(k + "=" + v);
-                urlParts.push(encodeURIComponent(k) + "=" + encodeURIComponent(String(v)));
-            }
-        }
-
-        const rawQs = rawParts.join("&");
-        const token = comixBuildToken(
-            session.key,
-            session.prefix,
-            path + (rawQs ? "?" + rawQs : "")
-        );
-        const urlQs = urlParts.join("&");
-        return this.getBaseUrl() + "/api/v1" + path + "?" +
-            (urlQs ? urlQs + "&" : "") + "_=" + token;
+        return {
+            url: this.getBaseUrl() + "/api/v1" + path + "?" + qs,
+            headers: extra,
+            cfg: out
+        };
     }
 
     listFromResult(result, base) {

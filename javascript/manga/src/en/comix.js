@@ -9,7 +9,7 @@ const mangayomiSources = [
     "typeSource": "single",
     "itemType": 0,
     "isNsfw": false,
-    "version": "0.3.3",
+    "version": "0.3.4",
     "pkgPath": "manga/src/en/comix.js"
   }
 ];
@@ -103,6 +103,44 @@ function comixB64Decode(str) {
 
 let COMIX_ENV = "";
 
+// Engine fingerprint for diagnostics: which language features are missing and
+// how a few quirk-prone operations behave.
+function comixProbe() {
+    const miss = [];
+    const checks = {
+        "A.at": function () { return [].at; }, "A.flat": function () { return [].flat; },
+        "A.flatMap": function () { return [].flatMap; }, "A.findLast": function () { return [].findLast; },
+        "A.includes": function () { return [].includes; }, "A.fill": function () { return [].fill; },
+        "O.fromEntries": function () { return Object.fromEntries; }, "O.entries": function () { return Object.entries; },
+        "O.gOPDs": function () { return Object.getOwnPropertyDescriptors; },
+        "S.padStart": function () { return "".padStart; }, "S.replaceAll": function () { return "".replaceAll; },
+        "S.matchAll": function () { return "".matchAll; }, "S.at": function () { return "".at; },
+        "P.allSettled": function () { return Promise.allSettled; }, "BigInt": function () { return BigInt; },
+        "Sym.asyncIter": function () { return Symbol.asyncIterator; }, "Proxy": function () { return Proxy; },
+        "Reflect": function () { return Reflect; }, "WeakRef": function () { return WeakRef; },
+        "DataView": function () { return DataView; }, "BigInt64": function () { return BigInt64Array; },
+        "F64": function () { return Float64Array; }, "AB.slice": function () { return ArrayBuffer.prototype.slice; },
+        "U8.set": function () { return Uint8Array.prototype.set; }, "U8.from": function () { return Uint8Array.from; },
+        "M.imul": function () { return Math.imul; }, "M.clz32": function () { return Math.clz32; },
+        "M.trunc": function () { return Math.trunc; }, "Intl": function () { return Intl; },
+        "Err.cst": function () { return Error.captureStackTrace; }, "globalThis": function () { return globalThis; },
+        "queueMicrotask": function () { return queueMicrotask; }, "structuredClone": function () { return structuredClone; }
+    };
+    for (const n in checks) {
+        let ok = false;
+        try { ok = checks[n]() !== undefined; } catch (e) { }
+        if (!ok) miss.push(n);
+    }
+    let q = "";
+    try { q += "s" + [10, 9, 1].sort().join(""); } catch (e) { }
+    try { q += "n" + (0.1 + 0.2) + "," + (255).toString(36) + "," + (-5 >>> 0); } catch (e) { }
+    try { q += "f" + Function.prototype.toString.call(Math.max).replace(/s+/g, "").slice(0, 22); } catch (e) { }
+    try { q += "e" + String(new Error("x").stack).replace(/s+/g, "").slice(0, 24); } catch (e) { }
+    try { q += "d" + new Date(0).getTimezoneOffset(); } catch (e) { }
+    return "miss=" + miss.join("|") + " q=" + q;
+}
+
+
 // The bundle mixes browser globals into its tokens, so it must not see the
 // host app's own (differing) navigator/window/document shims.  It runs in a
 // sandbox: its free variables are shadowed by the private values below, which
@@ -110,9 +148,7 @@ let COMIX_ENV = "";
 function comixSandbox() {
     const host = typeof globalThis !== "undefined" ? globalThis : this;
     try {
-        COMIX_ENV = "host:" + (host.navigator ? "nav," : "") + (host.document ? "doc," : "") +
-            (host.window ? "win," : "") + (host.location ? "loc," : "") +
-            (host.setTimeout ? "timers," : "") + (host.crypto ? "crypto," : "");
+        COMIX_ENV = comixProbe() + " tk=" + String(COMIX_LAST_TOKEN).slice(0, 10);
     } catch (e) { }
 
     const noop = function () { };
@@ -598,7 +634,7 @@ class DefaultExtension extends MProvider {
         }
         if (this.isTokenError(json)) {
             let msg = "Comix rejected the request token (" + (json.code || json.error || "invalid") + ").";
-            msg += " [v0.3.3 tok=" + COMIX_LAST_TOKEN + " env=" + COMIX_ENV + "]";
+            msg += " [v0.3.4 " + COMIX_ENV + "]";
             if (COMIX_SESSION && COMIX_SESSION.error) msg += " Key refresh failed: " + COMIX_SESSION.error;
             return msg;
         }

@@ -9,7 +9,7 @@ const mangayomiSources = [
     "typeSource": "single",
     "itemType": 0,
     "isNsfw": false,
-    "version": "0.3.4",
+    "version": "0.3.5",
     "pkgPath": "manga/src/en/comix.js"
   }
 ];
@@ -219,8 +219,41 @@ function comixSandbox() {
     return g;
 }
 
+// Mangayomi's HTTP layer decodes a script served without a charset as latin1,
+// which turns every UTF-8 sequence in the bundle into separate characters and
+// silently changes the bundle's decryption key (tokens then come out wrong).
+// If the text only holds chars <= 0xFF and re-reads as strictly valid UTF-8,
+// it was mis-decoded and is converted back.
+function comixFixEncoding(src) {
+    const n = src.length;
+    let high = 0;
+    for (let i = 0; i < n; i++) {
+        const c = src.charCodeAt(i);
+        if (c > 255) return src;
+        if (c > 127) high++;
+    }
+    if (!high) return src;
+    const bytes = new Uint8Array(n);
+    for (let i = 0; i < n; i++) bytes[i] = src.charCodeAt(i);
+    for (let i = 0; i < n;) {
+        const b = bytes[i];
+        let extra = 0;
+        if (b < 0x80) extra = 0;
+        else if (b >= 0xc2 && b <= 0xdf) extra = 1;
+        else if (b >= 0xe0 && b <= 0xef) extra = 2;
+        else if (b >= 0xf0 && b <= 0xf4) extra = 3;
+        else return src;
+        for (let k = 1; k <= extra; k++) {
+            if (i + k >= n || (bytes[i + k] & 0xc0) !== 0x80) return src;
+        }
+        i += extra + 1;
+    }
+    return comixUtf8Decode(bytes);
+}
+
 // Evaluates the bundle and returns { request, response } interceptor functions.
 function comixLoadSecure(src) {
+    src = comixFixEncoding(src);
     if (/(^|[;}\s])import\s*[{*"'(]/.test(src.slice(0, 2000))) {
         throw new Error("secure bundle has imports");
     }
@@ -634,7 +667,7 @@ class DefaultExtension extends MProvider {
         }
         if (this.isTokenError(json)) {
             let msg = "Comix rejected the request token (" + (json.code || json.error || "invalid") + ").";
-            msg += " [v0.3.4 " + COMIX_ENV + "]";
+            msg += " [v0.3.5 " + COMIX_ENV + "]";
             if (COMIX_SESSION && COMIX_SESSION.error) msg += " Key refresh failed: " + COMIX_SESSION.error;
             return msg;
         }

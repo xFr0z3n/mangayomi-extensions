@@ -9,7 +9,7 @@ const mangayomiSources = [
     "typeSource": "single",
     "itemType": 0,
     "isNsfw": false,
-    "version": "0.3.1",
+    "version": "0.3.2",
     "pkgPath": "manga/src/en/comix.js"
   }
 ];
@@ -22,6 +22,7 @@ const mangayomiSources = [
 const COMIX_B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 
 let COMIX_SESSION = null;
+let COMIX_LAST_TOKEN = "";
 
 // ---------------------------------------------------------------------------
 // Byte / encoding helpers (no TextEncoder, atob, btoa or crypto.subtle:
@@ -100,8 +101,18 @@ function comixB64Decode(str) {
 // interceptor (adds params._) and a response interceptor (decrypts).  It only
 // needs a handful of browser globals, provided by comixPrepareEnv().
 
+let COMIX_ENV = "";
+
 function comixPrepareEnv() {
     const g = typeof globalThis !== "undefined" ? globalThis : this;
+    try {
+        const names = ["navigator", "window", "document", "location", "setTimeout", "setInterval",
+            "TextEncoder", "TextDecoder", "atob", "btoa", "crypto", "performance", "fetch", "process"];
+        let e = "";
+        for (let i = 0; i < names.length; i++) e += typeof g[names[i]] === "undefined" ? "" : names[i] + ",";
+        COMIX_ENV = e + " ac=" + (g.navigator && g.navigator.appCodeName) + " ua=" +
+            (g.navigator && g.navigator.userAgent ? String(g.navigator.userAgent).slice(0, 40) : "-");
+    } catch (e) { }
     // navigator.appCodeName is mixed into the VM's decryption key.
     try {
         if (typeof g.navigator === "undefined") {
@@ -598,6 +609,7 @@ class DefaultExtension extends MProvider {
         }
         if (this.isTokenError(json)) {
             let msg = "Comix rejected the request token (" + (json.code || json.error || "invalid") + ").";
+            msg += " [v0.3.2 tok=" + COMIX_LAST_TOKEN + " env=" + COMIX_ENV + "]";
             if (COMIX_SESSION && COMIX_SESSION.error) msg += " Key refresh failed: " + COMIX_SESSION.error;
             return msg;
         }
@@ -666,6 +678,7 @@ class DefaultExtension extends MProvider {
         };
         const out = (await session.secure.request(cfg)) || cfg;
         const outParams = out.params || cfg.params;
+        COMIX_LAST_TOKEN = String(outParams._ || "none") + " q=" + comixSerialize(outParams).slice(0, 80);
         const qs = comixSerialize(outParams);
         const extra = {};
         const oh = out.headers || {};

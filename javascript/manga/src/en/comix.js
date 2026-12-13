@@ -3,13 +3,13 @@ const mangayomiSources = [
     "id": 5738565392,
     "name": "Comix",
     "lang": "en",
-    "baseUrl": "https://comix.to",
-    "apiUrl": "https://comix.to/api/v1/",
-    "iconUrl": "https://www.google.com/s2/favicons?sz=128&domain=https://comix.to",
+    "baseUrl": "https://comix.li",
+    "apiUrl": "https://comix.li/api/v1/",
+    "iconUrl": "https://www.google.com/s2/favicons?sz=128&domain=https://comix.li",
     "typeSource": "single",
     "itemType": 0,
     "isNsfw": false,
-    "version": "0.3.5",
+    "version": "0.3.6",
     "pkgPath": "manga/src/en/comix.js"
   }
 ];
@@ -22,6 +22,13 @@ const mangayomiSources = [
 const COMIX_B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 
 let COMIX_SESSION = null;
+// The site left comix.to in December 2026 for these mirrors, which share one
+// account and backend.  comix.to now serves only a "we're moving" page.
+const COMIX_DEFAULT_BASE = "https://comix.li";
+const COMIX_RETIRED_HOSTS = /^https?:\/\/(www\.)?comix\.to$/i;
+// Origin of the site the signing bundle was fetched from; its location stub
+// must match it.
+let COMIX_ORIGIN = COMIX_DEFAULT_BASE;
 let COMIX_LAST_TOKEN = "";
 
 // ---------------------------------------------------------------------------
@@ -169,8 +176,9 @@ function comixSandbox() {
     g.window = g;
     g.navigator = { appCodeName: "Mozilla", userAgent: "Mozilla/5.0" };
     g.location = {
-        href: "https://comix.to/", origin: "https://comix.to", host: "comix.to",
-        hostname: "comix.to", pathname: "/", protocol: "https:", search: "", hash: ""
+        href: COMIX_ORIGIN + "/", origin: COMIX_ORIGIN, host: COMIX_ORIGIN.replace(/^https?:\/\//, ""),
+        hostname: COMIX_ORIGIN.replace(/^https?:\/\//, "").replace(/:\d+$/, ""), pathname: "/",
+        protocol: "https:", search: "", hash: ""
     };
     const doc = el();
     doc.cookie = "";
@@ -356,7 +364,7 @@ function comixResolveUrl(base, rel) {
     if (rel.indexOf("//") === 0) return "https:" + rel;
     if (rel.charAt(0) === "/") {
         const m = /^(https?:\/\/[^\/]+)/.exec(base);
-        return (m ? m[1] : "https://comix.to") + rel;
+        return (m ? m[1] : COMIX_DEFAULT_BASE) + rel;
     }
     const dir = base.slice(0, base.lastIndexOf("/") + 1);
     return dir + rel;
@@ -461,10 +469,13 @@ class DefaultExtension extends MProvider {
             if (v && String(v).length) {
                 let b = String(v).trim();
                 while (b.length > 1 && b.charAt(b.length - 1) === "/") b = b.slice(0, -1);
-                if (b.length) return b;
+                // Older versions stored comix.to as the preference value; it
+                // now only shows a domain-move page.
+                if (b.length && !COMIX_RETIRED_HOSTS.test(b)) return b;
             }
         } catch (e) { }
-        let b = (this.source && this.source.baseUrl) ? this.source.baseUrl : "https://comix.to";
+        let b = (this.source && this.source.baseUrl) ? this.source.baseUrl : COMIX_DEFAULT_BASE;
+        if (COMIX_RETIRED_HOSTS.test(b.replace(/\/+$/, ""))) b = COMIX_DEFAULT_BASE;
         while (b.length > 1 && b.charAt(b.length - 1) === "/") b = b.slice(0, -1);
         return b;
     }
@@ -526,11 +537,11 @@ class DefaultExtension extends MProvider {
         })).body || "";
 
         let mainPath = "";
-        let m = /src="([^"]*main-[^"]+.js)"/.exec(home);
+        let m = /src="([^"]*main-[^"]+\.js)"/.exec(home);
         if (m) {
             mainPath = m[1];
         } else {
-            const re = /src="([^"]+.js)"/g;
+            const re = /src="([^"]+\.js)"/g;
             while ((m = re.exec(home))) {
                 if (/main[-.]/.test(m[1])) {
                     mainPath = m[1];
@@ -538,7 +549,18 @@ class DefaultExtension extends MProvider {
                 }
             }
         }
-        if (!mainPath) throw new Error("Comix: main bundle not found");
+        if (!mainPath) {
+            if (/moving to a new domain/i.test(home)) {
+                const doms = [];
+                const dre = /href="(https:\/\/comix\.[a-z]+)\/?"/g;
+                let dm;
+                while ((dm = dre.exec(home))) if (doms.indexOf(dm[1]) < 0) doms.push(dm[1]);
+                throw new Error("Comix: " + base + " has moved. Set the extension's base URL " +
+                    "preference to one of the official domains" + (doms.length ? " (" + doms.join(", ") + ")" : "") + ".");
+            }
+            throw new Error("Comix: main bundle not found on " + base);
+        }
+        COMIX_ORIGIN = (/^(https?:\/\/[^\/]+)/.exec(base) || [0, COMIX_DEFAULT_BASE])[1];
         const mainUrl = comixResolveUrl(base + "/", mainPath);
         const mainSrc = (await this.client.get(mainUrl, { "Accept": "*/*" })).body || "";
 
@@ -549,7 +571,7 @@ class DefaultExtension extends MProvider {
         const named = [];
         const others = [];
         const addCandidates = function (text, from) {
-            const re = /[w./-]*[A-Za-z0-9_-]+.js/g;
+            const re = /[\w./-]*[A-Za-z0-9_-]+\.js/g;
             let mm;
             while ((mm = re.exec(text))) {
                 const u = comixResolveUrl(from, mm[0]);
@@ -560,7 +582,7 @@ class DefaultExtension extends MProvider {
         };
         addCandidates(home, base + "/");
         addCandidates(mainSrc, mainUrl);
-        const am = /apicore-[A-Za-z0-9_-]+.js/.exec(mainSrc);
+        const am = /apicore-[A-Za-z0-9_-]+\.js/.exec(mainSrc);
         if (am) {
             const apiUrl = comixResolveUrl(mainUrl, am[0]);
             try {
@@ -578,7 +600,7 @@ class DefaultExtension extends MProvider {
                 continue;
             }
             // Only VM-protected chunks that export an installer are of interest.
-            if (src.length < 20000 || !/exports*{[^}]*}s*;?s*$/.test(src)) continue;
+            if (src.length < 20000 || !/export\s*\{[^}]*\}\s*;?\s*$/.test(src)) continue;
             try {
                 COMIX_SESSION = {
                     secure: comixLoadSecure(src),
@@ -610,8 +632,8 @@ class DefaultExtension extends MProvider {
             else if (lk === "content-type") ctype = String(headers[hk]).toLowerCase();
         }
         const raw = String(res.body || "");
-        const binary = ctype.indexOf("octet-stream") !== -1 && !/^s*[[{]/.test(raw);
-        const encJson = !binary && /^s*{s*"e"s*:/.test(raw);
+        const binary = ctype.indexOf("octet-stream") !== -1 && !/^\s*[[{]/.test(raw);
+        const encJson = !binary && /^\s*\{\s*"e"\s*:/.test(raw);
 
         if (binary || encJson) {
             let data;
@@ -653,7 +675,7 @@ class DefaultExtension extends MProvider {
         }
 
         try {
-            return JSON.parse(raw.replace(/^s+/, ""));
+            return JSON.parse(raw.replace(/^\s+/, ""));
         } catch (e) {
             return null;
         }
@@ -667,7 +689,7 @@ class DefaultExtension extends MProvider {
         }
         if (this.isTokenError(json)) {
             let msg = "Comix rejected the request token (" + (json.code || json.error || "invalid") + ").";
-            msg += " [v0.3.5 " + COMIX_ENV + "]";
+            msg += " [v0.3.6 " + COMIX_ENV + "]";
             if (COMIX_SESSION && COMIX_SESSION.error) msg += " Key refresh failed: " + COMIX_SESSION.error;
             return msg;
         }
@@ -1090,9 +1112,9 @@ class DefaultExtension extends MProvider {
             if (this.isCaptchaError(e)) {
                 throw new Error("Comix wants a human check before it shows this chapter's " +
                     "pages. In the reader, tap the globe (webview) button to open this " +
-                    "chapter on comix.to, complete the check if it appears, then tap the " +
+                    "chapter on the site, complete the check if it appears, then tap the " +
                     "next or previous chapter there so the app saves the pass. Close the " +
-                    "webview and reopen the chapter. If the pages still do not load, comix.to " +
+                    "webview and reopen the chapter. If the pages still do not load, the site " +
                     "only serves them to its own reader: read this chapter in the webview.");
             }
             throw e;
@@ -1259,10 +1281,11 @@ class DefaultExtension extends MProvider {
             key: "domain_url",
             editTextPreference: {
                 title: "Override base URL",
-                summary: "https://comix.to",
-                value: "https://comix.to",
+                summary: "https://comix.li",
+                value: "https://comix.li",
                 dialogTitle: "Base URL",
-                dialogMessage: "Leave the default unless comix.to moves."
+                dialogMessage: "Official domains: comix.li, comix.st, comix.ws " +
+                    "(mycomix.info lists the current ones)."
             }
         }, {
             key: "cookie",
